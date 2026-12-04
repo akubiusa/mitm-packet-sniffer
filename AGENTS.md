@@ -20,13 +20,15 @@ docker compose up -d --build                  # mysql + mitmproxy + phpMyAdmin
 docker compose -f compose-db.yaml up -d       # MySQL + phpMyAdmin only
 docker compose -f compose-export.yaml up      # dump the live schema to database/schema/ (mysqldef --export)
 docker compose -f compose-import.yaml up      # apply database/schema/*.sql to the DB (joins the project's default network, so the database must be running)
+python -m pip install -r mitmproxy-addon/requirements-dev.txt && python -m pytest mitmproxy-addon   # run the addon tests (no database or network needed)
 ```
 
-There is no test suite, linter or build script. CI (`.github/workflows/docker.yml`) runs an unprivileged smoke test against the explicit PR head revision for PRs targeting `main` or `master`. The smoke test starts `docker compose up` and fails if the `mitmproxy` container is not running or has restarted. The `Docker CI / Check finished Docker CI` job builds the PR head image locally for `linux/amd64` and `linux/arm64` with `contents: read` and no registry push. Pushes to `main` or `master` run the same smoke test against the pushed revision, then build and release that verified revision with the reusable workflow from `book000/templates`.
+There is no linter or build script. The `Test` workflow (`.github/workflows/test.yml`) runs the pytest suite through the reusable Python CI workflow from `book000/templates` (ruff jobs disabled) on pull requests and pushes to `main`/`master`. CI (`.github/workflows/docker.yml`) runs an unprivileged smoke test against the explicit PR head revision for PRs targeting `main` or `master`. The smoke test starts `docker compose up` and fails if the `mitmproxy` container is not running or has restarted. The `Docker CI / Check finished Docker CI` job builds the PR head image locally for `linux/amd64` and `linux/arm64` with `contents: read` and no registry push. Pushes to `main` or `master` run the same smoke test against the pushed revision, then build and release that verified revision with the reusable workflow from `book000/templates`.
 
 ## Structure
 
 - `mitmproxy-addon/`: `main.py` (`Database` and `Addon` classes), `entrypoint.sh` (runs `mitmdump -s /app/main.py --set confdir=/data/mitmproxy-conf/`), `Dockerfile`, `requirements.txt`. Connection settings come from `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` and optional `DB_PORT`.
+- `mitmproxy-addon/tests/`: pytest tests for `main.py`; they use in-memory fake databases because the SQL is MySQL-specific and use `asyncio.run`, so keep them free of network, database, clock and time-zone dependence; `requirements-dev.txt` adds pytest to `requirements.txt`.
 - `database/`: `schema/mitm-packet-sniffer.sql` (source of truth for the schema; also mounted into the MySQL init directory by `compose.yaml`) and a `mysqldef` (sqldef) wrapper image used by the export/import compose files.
 - `compose*.yaml`: see Commands.
 
