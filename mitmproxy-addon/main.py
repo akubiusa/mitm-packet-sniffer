@@ -8,7 +8,7 @@ import os
 from xml.etree import ElementTree
 
 import aiomysql
-from mitmproxy import ctx, http, tls
+from mitmproxy import http, tls
 from mitmproxy.utils import human
 
 
@@ -248,7 +248,7 @@ class Addon:
         else:
             dest = human.format_address(data.context.server.address)
 
-        ctx.log.warn(data.conn.error)
+        logger.warning('TLS handshake with client failed: %s', data.conn.error)
 
         await self.write(self.db.delete_ignore_host, dest)
 
